@@ -1,25 +1,27 @@
-"""할 일 자동 분류기 (Claude API, 짧은 단일 호출)
+"""할 일 자동 분류 워크플로 (Google ADK 2.x 그래프 기반 Workflow)
 
-할 일 이름 하나를 받아 카테고리(학업/업무/개인)와 우선순위(높음/보통/낮음)를
-Structured Outputs 로 받아온다. 응답은 Pydantic 모델(Classification)로 검증된다.
+할 일 이름 하나를 받아 카테고리(학업/업무/개인)와 우선순위(높음/보통/낮음), 일정을
+구조화 출력(LlmAgent 의 output_schema)으로 받아온다.
 
-API 키 설정 (둘 중 하나):
-  - ANTHROPIC_API_KEY       : 키 문자열
-  - ANTHROPIC_API_KEY_FILE  : 키가 들어 있는 파일 경로 (Docker/K8s Secret 마운트용)
-키가 없거나 AI_CLASSIFY_ENABLED=false 이면 분류를 건너뛰고 None 을 돌려준다.
-분류가 실패해도 할 일 저장(CRUD)은 항상 정상 동작해야 하므로, 이 모듈은
-예외를 밖으로 던지지 않는다.
+    START ─▶ build_prompt ─▶ todo_classifier ─▶ validate_schedule
+             (함수 노드)       (LlmAgent 노드)     (함수 노드, 종단)
+
+  - build_prompt: 세션 상태의 name, today 로 모델에 보낼 메시지를 만든다
+  - todo_classifier: 도구 없는 단일 턴 LlmAgent. 출력은 Classification 으로 파싱된다
+  - validate_schedule: AI 가 만든 날짜·시간 형식을 검증해 잘못된 값을 버린다
+
+실행·모델·키 설정은 agent.py 를 참고한다. 키가 없거나 AI 가 꺼져 있으면 None 을 돌려주고,
+분류가 실패해도 할 일 저장(CRUD)은 정상 동작해야 하므로 예외를 밖으로 던지지 않는다.
 """
-import logging
-import os
-
-import anthropic
+from google.adk import Workflow
+from google.adk.workflow import START
 
 from ..models import Classification, valid_date, valid_time
+from .agent import build_agent, is_enabled, parse_output, run_workflow
 
-logger = logging.getLogger(__name__)
+__all__ = ["build_workflow", "classify_item", "is_enabled"]
 
-MODEL = "claude-opus-5-5"
+WORKFLOW_NAME = "classify_workflow"
 
 SYSTEM_PROMPT = """\
 너는 할 일(To-Do) 목록 앱의 분류기다. 사용자가 입력한 할 일 하나를 보고
@@ -49,33 +51,43 @@ SYSTEM_PROMPT = """\
 medium 을 고른다.
 """
 
-_client: anthropic.AsyncAnthropic | None = None
+
+# ---------------------------------------------------------------------------
+# 노드 (일반 함수는 ADK 가 FunctionNode 로 감싼다)
+# ---------------------------------------------------------------------------
 
 
-def _read_api_key() -> str | None:
-    file_path = os.getenv("ANTHROPIC_API_KEY_FILE")
-    if file_path and os.path.exists(file_path):
-        with open(file_path, "r", encoding="utf-8") as f:
-            key = f.read().strip()
-            if key:
-                return key
-    return os.getenv("ANTHROPIC_API_KEY") or None
+def build_prompt(name: str, today: str | None = None) -> str:
+    """세션 상태의 name, today 로 분류기에 보낼 메시지를 만든다."""
+    content = f"<todo>{name}</todo>"
+    if today:
+        content = f"오늘 날짜: {today}\n{content}"
+    return content
 
 
-def is_enabled() -> bool:
-    if os.getenv("AI_CLASSIFY_ENABLED", "true").lower() in ("false", "0", "no"):
-        return False
-    return _read_api_key() is not None
+def validate_schedule(node_input: Classification) -> Classification:
+    """AI 가 만든 날짜·시간은 형식이 틀릴 수 있으므로 검증하고, 날짜가 없으면 시간도 버린다."""
+    due_date = valid_date(node_input.due_date)
+    due_time = valid_time(node_input.due_time) if due_date else None
+    return node_input.model_copy(update={"due_date": due_date, "due_time": due_time})
 
 
-def _get_client() -> anthropic.AsyncAnthropic:
-    global _client
-    if _client is None:
-        # 할 일 추가 요청이 너무 오래 걸리지 않도록 타임아웃을 짧게, 재시도는 1회만
-        _client = anthropic.AsyncAnthropic(
-            api_key=_read_api_key(), timeout=20.0, max_retries=1
-        )
-    return _client
+# ---------------------------------------------------------------------------
+# 그래프
+# ---------------------------------------------------------------------------
+
+
+def build_workflow() -> Workflow | None:
+    """분류 워크플로 그래프. 사용할 모델이 없으면 None."""
+    classifier = build_agent(
+        name="todo_classifier", instruction=SYSTEM_PROMPT, schema=Classification
+    )
+    if classifier is None:
+        return None
+    return Workflow(
+        name=WORKFLOW_NAME,
+        edges=[(START, build_prompt, classifier, validate_schedule)],
+    )
 
 
 async def classify_item(
@@ -87,50 +99,8 @@ async def classify_item(
     """
     if not is_enabled():
         return None
-
-    today = valid_date(today)
-    content = f"<todo>{name}</todo>"
-    if today:
-        content = f"오늘 날짜: {today}\n{content}"
-
-    try:
-        response = await _get_client().beta.messages.parse(
-            model=MODEL,
-            max_tokens=2048,
-            # 분류는 단순한 작업이므로 effort 를 낮춰 비용·지연을 줄인다
-            output_config={"effort": "low"},
-            # 안전 분류기가 요청을 거절하면 서버가 다른 모델로 자동 재시도
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": content}],
-            output_format=Classification,
-        )
-    except anthropic.AuthenticationError:
-        logger.warning("Claude API 인증 실패: ANTHROPIC_API_KEY 를 확인하세요.")
+    workflow = build_workflow()
+    if workflow is None:
         return None
-    except anthropic.RateLimitError:
-        logger.warning("Claude API 요청 한도 초과로 분류를 건너뜁니다.")
-        return None
-    except anthropic.APIStatusError as e:
-        logger.warning("Claude API 오류(%s)로 분류를 건너뜁니다: %s", e.status_code, e.message)
-        return None
-    except anthropic.APIConnectionError as e:
-        logger.warning("Claude API 연결 실패로 분류를 건너뜁니다: %s", e)
-        return None
-    except anthropic.AnthropicError as e:
-        # 응답이 스키마에 맞지 않는 등 SDK 수준의 기타 오류
-        logger.warning("분류 결과 처리 실패: %s", e)
-        return None
-
-    if response.stop_reason in ("refusal", "max_tokens"):
-        logger.warning("분류 응답이 완료되지 않았습니다 (stop_reason=%s)", response.stop_reason)
-        return None
-
-    result = response.parsed_output
-    if result is None:
-        return None
-    # AI 가 만든 날짜·시간은 형식이 틀릴 수 있으므로 검증하고, 날짜가 없으면 시간도 버린다
-    due_date = valid_date(result.due_date)
-    due_time = valid_time(result.due_time) if due_date else None
-    return result.model_copy(update={"due_date": due_date, "due_time": due_time})
+    output = await run_workflow(workflow, {"name": name, "today": valid_date(today)})
+    return parse_output(output, Classification)
