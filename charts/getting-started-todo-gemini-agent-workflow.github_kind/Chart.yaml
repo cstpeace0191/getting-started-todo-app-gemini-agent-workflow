@@ -1,0 +1,19 @@
+# This is the main values.yaml file for the getting-started-todo-gemini-agent-workflow chart.
+# More information can be found in the chart's README.md file.
+#
+# generated at: 2026-11-26T13:12:27+09:00
+# compose files: compose.yaml
+# compose hash (sha1): 14703c1ce02df8e01e4332c51070603314dcafd5
+
+# Name of the chart (required), basically the name of the project.
+name: getting-started-todo-gemini-agent-workflow
+icon: https://raw.githubusercontent.com/cstpeace0191/getting-started-todo-app-gemini-agent-workflow/main/client/public/vite.svg
+apiVersion: v2
+
+# Version of the chart (required)
+version: 0.1.0
+
+# Version of the application (required).
+# This should be the main application version.
+appVersion: 1.0.0
+description: A Helm chart for getting-started-todo-gemini-agent-workflow

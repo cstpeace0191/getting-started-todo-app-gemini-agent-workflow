@@ -34,99 +34,102 @@ Katenary는 `compose`(`docker compose`, `podman compose`, `nerdctl compose` 등)
 
 ---
 
-## 📌 현재 프로젝트(`getting-started-todo-app`)에서의 적용 및 구성
+## 📌 현재 프로젝트(`getting-started-todo-gemini-agent-workflow`)에서의 적용 및 구성
 
 본 프로젝트에서는 환경별 Docker Compose 파일을 쿠버네티스 표준 Helm Chart로 자동 변환하고 배포하기 위해 Katenary를 사용합니다.
 
 ### 환경별 프로젝트 파일 및 차트 매핑 구조
 
-| 환경 (Environment) | 소스 Compose 파일 | 생성된 Helm Chart 경로 | 대상 클러스터 및 컨테이너 이미지 | 상세 배포 가이드 문서 |
+| 환경 (Environment) | 소스 Compose 파일 | 생성된 Helm Chart 경로 | 대상 클러스터 및 컨테이너 이미지 | 차트 README |
 |---|---|---|---|---|
-| **로컬 KIND (Local)** | `compose-local_kind.yaml` | `charts/getting-started-todo-app.local_kind` | 로컬 KIND (`todo-backend:prod`) | [README-local_kind.md](charts/getting-started-todo-app.local_kind/README-local_kind.md) |
-| **GitHub Packages (GHCR)** | `compose-github_kind.yaml` | `charts/getting-started-todo-app.github_kind` | KIND / 원격 GHCR (`ghcr.io/...`) | [README-github_kind.md](charts/getting-started-todo-app.github_kind/README-github_kind.md) |
-| **GCP Artifact Registry / GKE** | `compose-gcp_gke.yaml` | `charts/getting-started-todo-app.gcp_gke` | GKE / GCP Artifact Registry (`asia-northeast3-docker.pkg.dev/...`) | [README-gcp_gke.md](charts/getting-started-todo-app.gcp_gke/README-gcp_gke.md) |
+| **로컬 KIND (Local)** | `compose-prod-build.yml` | `charts/getting-started-todo-gemini-agent-workflow.local_kind` | 로컬 KIND (`todo-gemini-agent-workflow:prod`) | [README.md](charts/getting-started-todo-gemini-agent-workflow.local_kind/README.md) |
+| **GitHub Packages (GHCR)** | `compose-prod-GitHub.yml` | `charts/getting-started-todo-gemini-agent-workflow.github_kind` | KIND / 원격 GHCR (`ghcr.io/cstpeace0191/todo-gemini-agent-workflow:prod`) | [README.md](charts/getting-started-todo-gemini-agent-workflow.github_kind/README.md) |
+| **GCP Artifact Registry / GKE** | `compose-prod-GCPRegistry.yml` | `charts/getting-started-todo-gemini-agent-workflow.gcp_gke` | GKE / GCP Artifact Registry (`asia-northeast3-docker.pkg.dev/.../todo-gemini-agent-workflow:prod`) | [README.md](charts/getting-started-todo-gemini-agent-workflow.gcp_gke/README.md) |
 
-### 프로젝트 내 Katenary 변환 명령어
+### 프로젝트 내 Helm Chart 생성 명령어
 
-프로젝트 루트 디렉토리에서 대상 환경에 맞추어 변환 명령을 실행합니다:
+프로젝트 루트 디렉터리에서 생성 스크립트를 실행합니다:
 
 ```bash
-# 1. 로컬 KIND용 Helm Chart 생성
-katenary convert -c compose-local_kind.yaml -o charts/getting-started-todo-app.local_kind -a 1.0.0 -v 0.1.0 -f
+# 3개 환경의 차트를 모두 생성 (기본값: all)
+python scripts/generate-chart.py
 
-# 2. GitHub Packages (GHCR) 원격 이미지용 Helm Chart 생성
-katenary convert -c compose-github_kind.yaml -o charts/getting-started-todo-app.github_kind -a 1.0.0 -v 0.1.0 -f
+# 특정 환경의 차트만 생성
+python scripts/generate-chart.py local_kind
+python scripts/generate-chart.py github_kind
+python scripts/generate-chart.py gcp_gke
 
-# 3. GCP Artifact Registry / GKE용 Helm Chart 생성
-katenary convert -c compose-gcp_gke.yaml -o charts/getting-started-todo-app.gcp_gke -a 1.0.0 -v 0.1.0 -f
+# (선택) 앱/차트 버전 지정
+python scripts/generate-chart.py all -a 1.0.0 -v 0.1.0
 ```
 
-- **옵션 설명**:
-  - `-c <file>`: 변환할 대상 Docker Compose 소스 파일 지정
+`katenary convert -c compose-prod-build.yml ...` 를 저장소 루트에서 직접 실행하면 안 됩니다. Katenary는 작업 디렉터리의 `compose.yaml`을 항상 기본 파일로 읽고 `-c` 파일은 덮어쓰기용으로만 취급하는데, 이 저장소의 `compose.yaml`은 로컬 개발용(`develop: watch`)이기 때문입니다. 그래서 [scripts/generate-chart.py](scripts/generate-chart.py)는 다음 순서로 동작합니다:
+
+1. 임시 디렉터리 안에 `getting-started-todo-gemini-agent-workflow` 폴더를 만들고, 환경별 Compose 파일을 `compose.yaml`로 복사합니다. 차트 이름(`Chart.yaml`의 `name`)은 이 폴더 이름에서 정해집니다.
+2. 그 폴더에서 `katenary convert -o charts/getting-started-todo-gemini-agent-workflow.<환경> -a 1.0.0 -v 0.1.0 -i <icon> -f` 를 실행합니다.
+3. [scripts/patch-service-type.py](scripts/patch-service-type.py)로 서비스 타입(LoadBalancer, 80 → 3000), 프로브, PGDATA, AI API 키 등을 패치합니다.
+4. [scripts/sync_charts.py](scripts/sync_charts.py)로 3개 차트의 템플릿과 `values.yaml`, 루트의 `my-*-values.yaml`을 배포 매니페스트(`kind-deployment-*.yaml`, `GKE-deployment-*.yaml`)와 맞춥니다.
+
+- **Katenary 옵션 설명**:
   - `-o <dir>`: 생성될 Helm Chart 출력 디렉터리 경로 지정
   - `-a 1.0.0`: `Chart.yaml` 내 `appVersion` (애플리케이션 릴리스 버전)
   - `-v 0.1.0`: `Chart.yaml` 내 `version` (Helm 차트 자체 버전)
+  - `-i <url>`: `Chart.yaml` 내 `icon` URL
   - `-f`: 기존 출력 디렉터리가 있을 경우 확인 질문 없이 강제 덮어쓰기
 
-### 실제 프로젝트 Compose 설정 예시 (`compose-local_kind.yaml`)
+### 실제 프로젝트 Compose 설정 예시 (`compose-prod-build.yml`, 요약)
 
-다음은 본 프로젝트에서 실제 사용되는 Compose 설정과 Katenary 라벨 적용 내역입니다:
+다음은 본 프로젝트에서 실제 사용되는 Compose 설정과 Katenary 라벨 적용 내역입니다 (Traefik 라우팅 라벨, `develop: watch` 설정은 생략):
 
 ```yaml
 services:
   # 1) 로컬 프록시 (Traefik): 쿠버네티스 차트 생성 제외
   proxy:
     image: traefik:v3.6
-    command:
-      - "--providers.docker=true"
-      - "--entrypoints.web.address=:80"
-      - "--entrypoints.websecure.address=:443"
-    ports:
-      - 80:80
-      - 443:443
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
     labels:
       katenary.v3/ignore: "true"   # Katenary 변환 시 해당 서비스를 완전히 제외함
 
-  # 2) 백엔드 프로덕션 서비스: Express API + React 정적 번들
+  # 2) 백엔드 프로덕션 서비스: FastAPI(Gemini Agent) API + React 정적 번들
   backend:
-    image: todo-backend:prod
+    image: todo-gemini-agent-workflow:prod
     build:
       context: ./
       target: final                # Dockerfile 멀티스테이지 최종 프로덕션 빌드 단계
     ports:
-      - 3000:3000                  # Katenary가 쿠버네티스 ClusterIP Service를 자동 생성하는 기준
+      - 3000:3000                  # Katenary가 쿠버네티스 Service를 자동 생성하는 기준
     expose:
       - 3000
     environment:
-      MYSQL_HOST: mysql
-      MYSQL_USER: root
-      MYSQL_PASSWORD: secret
-      MYSQL_DB: todos    
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: todos
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
     depends_on:
-      mysql:
-        condition: service_healthy # Katenary가 wait-for-mysql InitContainer를 자동 생성함
+      postgres:
+        condition: service_healthy # Katenary가 PostgreSQL 대기용 InitContainer를 자동 생성함
     labels:
       # [쿠버네티스 서비스 DNS 동적 바인딩]
-      # Helm 릴리스명에 따라 달라지는 MySQL 서비스명을 동적으로 참조하도록 매핑
+      # Helm 릴리스명에 따라 달라지는 PostgreSQL 서비스명을 동적으로 참조하도록 매핑
       katenary.v3/map-env: |-
-        MYSQL_HOST: '{{ include "__APP__.fullname" . }}-mysql'
+        POSTGRES_HOST: '{{ include "__APP__.fullname" . }}-postgres'
 
-  # 3) MySQL 데이터베이스 서비스
-  mysql:
-    image: mysql:9.3
+  # 3) PostgreSQL 데이터베이스 서비스
+  postgres:
+    image: postgres:17
     ports:
-      - 3306:3306
+      - 5432:5432
     expose:
-      - 3306
+      - 5432
     volumes:
-      - todo-mysql-data:/var/lib/mysql # Katenary가 PersistentVolumeClaim(PVC)을 자동 생성함
-    environment: 
-      MYSQL_ROOT_PASSWORD: secret
-      MYSQL_DATABASE: todos
+      - todo-postgres-data:/var/lib/postgresql/data # Katenary가 PersistentVolumeClaim(PVC)을 자동 생성함
+    environment:
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: todos
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d todos"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -134,24 +137,25 @@ services:
 
 ### 생성되는 Helm Chart 디렉터리 구조
 
-로컬 KIND 차트(`charts/getting-started-todo-app.local_kind/`) 기준으로 생성되는 실제 구조입니다:
+로컬 KIND 차트(`charts/getting-started-todo-gemini-agent-workflow.local_kind/`) 기준으로 생성되는 실제 구조입니다:
 
 ```text
-charts/getting-started-todo-app.local_kind/
-├── Chart.yaml              # 차트 메타데이터 (name: getting-started-todo-app, version: 0.1.0, appVersion: 1.0.0)
-├── README-local_kind.md    # 로컬 KIND 클러스터 배포 안내 문서
+charts/getting-started-todo-gemini-agent-workflow.local_kind/
+├── Chart.yaml              # 차트 메타데이터 (name: getting-started-todo-gemini-agent-workflow, version: 0.1.0, appVersion: 1.0.0)
+├── README.md               # Katenary가 생성한 차트 설치 안내 및 values 목록
 ├── values.yaml             # 서비스별 기본 구성 값 (레플리카, 이미지 태그, 리소스, 영구 볼륨 등)
 └── templates/              # 렌더링된 쿠버네티스 리소스 매니페스트 템플릿
+    ├── NOTES.txt           # helm install 후 출력되는 안내 문구
     ├── _helpers.tpl        # 이름 및 라벨 공통 네이밍 헬퍼 템플릿
-    ├── backend/            # Express + Frontend 번들 서비스 매니페스트
+    ├── backend/            # FastAPI + Frontend 번들 서비스 매니페스트
     │   ├── configmap.yaml
     │   ├── deployment.yaml
     │   └── service.yaml
-    └── mysql/              # MySQL 데이터베이스 매니페스트
+    └── postgres/           # PostgreSQL 데이터베이스 매니페스트
         ├── configmap.yaml
         ├── deployment.yaml
         ├── service.yaml
-        └── todo_mysql_data.volumeclaim.yaml
+        └── todo_postgres_data.volumeclaim.yaml
 ```
 
 ---
@@ -375,9 +379,8 @@ Katenary라는 프로젝트의 스타일화된 이름은 현수선(懸垂線)을
 
 ## 프로젝트 관련 문서 링크
 
-- [프로젝트 메인 README](README.md)
-- [Helm Chart 상세 배포 가이드](README(HelmChart).md)
-- [로컬 KIND 배포 가이드](charts/getting-started-todo-app.local_kind/README-local_kind.md)
-- [GitHub Packages (GHCR) 배포 가이드](charts/getting-started-todo-app.github_kind/README-github_kind.md)
-- [GCP GKE 배포 가이드](charts/getting-started-todo-app.gcp_gke/README-gcp_gke.md)
-- [Katenary English Documentation](Katenary-README-EN.md)
+- [프로젝트 메인 README](프로젝트-README.md)
+- [Helm Chart 상세 배포 가이드](README(HelmChart)-KR.md)
+- [로컬 KIND 차트 README](charts/getting-started-todo-gemini-agent-workflow.local_kind/README.md)
+- [GitHub Packages (GHCR) 차트 README](charts/getting-started-todo-gemini-agent-workflow.github_kind/README.md)
+- [GCP GKE 차트 README](charts/getting-started-todo-gemini-agent-workflow.gcp_gke/README.md)

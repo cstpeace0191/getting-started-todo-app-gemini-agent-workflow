@@ -1,9 +1,9 @@
-# Values for todo-gemini-agent
+# Values for todo-gemini-agent-workflow
 backend:
   serviceType: LoadBalancer
   servicePort: 80
   repository:
-    image: todo-gemini-agent
+    image: todo-gemini-agent-workflow
     tag: prod
   replicas: 2
   nodeSelector: {}

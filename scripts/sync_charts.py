@@ -8,11 +8,11 @@ BACKEND_DEPLOYMENT = """apiVersion: apps/v1
 kind: Deployment
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: backend
     katenary.v3/component: backend
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-backend'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-backend'
 spec:
   replicas: {{ .Values.backend.replicas | default 2 }}
   strategy:
@@ -22,14 +22,14 @@ spec:
       maxUnavailable: 0
   selector:
     matchLabels:
-      {{- include "getting-started-todo-app-fastapi-gemini.selectorLabels" . | nindent 6 }}
+      {{- include "getting-started-todo-gemini-agent-workflow.selectorLabels" . | nindent 6 }}
       katenary.v3/component: backend
   template:
     metadata:
       labels:
-        {{- include "getting-started-todo-app-fastapi-gemini.selectorLabels" . | nindent 8 }}
+        {{- include "getting-started-todo-gemini-agent-workflow.selectorLabels" . | nindent 8 }}
         app: todo-backend
-        app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+        app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
         app.kubernetes.io/component: backend
         katenary.v3/component: backend
     spec:
@@ -41,8 +41,8 @@ spec:
         - sh
         - -c
         - |-
-          echo "Waiting for PostgreSQL service at {{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres:5432..."
-          until nc -z -v -w3 {{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres 5432; do
+          echo "Waiting for PostgreSQL service at {{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres:5432..."
+          until nc -z -v -w3 {{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres 5432; do
             echo "PostgreSQL is not ready yet, sleeping 2s..."
             sleep 2
           done
@@ -56,7 +56,7 @@ spec:
           name: http
         envFrom:
         - configMapRef:
-            name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-backend'
+            name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-backend'
         env:
         - name: GOOGLE_API_KEY
           valueFrom:
@@ -110,13 +110,13 @@ BACKEND_CONFIGMAP = """apiVersion: v1
 kind: ConfigMap
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: backend
     katenary.v3/component: backend
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-backend'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-backend'
 data:
-  POSTGRES_HOST: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres'
+  POSTGRES_HOST: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
   POSTGRES_USER: "postgres"
   POSTGRES_DB: "todos"
   POSTGRES_PASSWORD: "secret"
@@ -128,11 +128,11 @@ BACKEND_SERVICE = """apiVersion: v1
 kind: Service
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: backend
     katenary.v3/component: backend
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-backend'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-backend'
 spec:
   type: {{ .Values.backend.serviceType | default "LoadBalancer" }}
   ports:
@@ -141,7 +141,7 @@ spec:
     protocol: TCP
     targetPort: 3000
   selector:
-    {{- include "getting-started-todo-app-fastapi-gemini.selectorLabels" . | nindent 4 }}
+    {{- include "getting-started-todo-gemini-agent-workflow.selectorLabels" . | nindent 4 }}
     katenary.v3/component: backend
 """
 
@@ -149,25 +149,25 @@ POSTGRES_DEPLOYMENT = """apiVersion: apps/v1
 kind: Deployment
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: database
     katenary.v3/component: postgres
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
 spec:
   replicas: {{ .Values.postgres.replicas | default 1 }}
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      {{- include "getting-started-todo-app-fastapi-gemini.selectorLabels" . | nindent 6 }}
+      {{- include "getting-started-todo-gemini-agent-workflow.selectorLabels" . | nindent 6 }}
       katenary.v3/component: postgres
   template:
     metadata:
       labels:
-        {{- include "getting-started-todo-app-fastapi-gemini.selectorLabels" . | nindent 8 }}
+        {{- include "getting-started-todo-gemini-agent-workflow.selectorLabels" . | nindent 8 }}
         app: postgres
-        app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+        app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
         app.kubernetes.io/component: database
         katenary.v3/component: postgres
     spec:
@@ -180,7 +180,7 @@ spec:
           name: postgres
         envFrom:
         - configMapRef:
-            name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres'
+            name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
         env:
         - name: PGDATA
           value: /var/lib/postgresql/data/pgdata
@@ -237,7 +237,7 @@ spec:
       {{- if .Values.postgres.persistence.todo_postgres_data.enabled }}
       - name: todo-postgres-data
         persistentVolumeClaim:
-          claimName: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres-todo-postgres-data'
+          claimName: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres-todo-postgres-data'
       {{- end }}
 """
 
@@ -245,11 +245,11 @@ POSTGRES_CONFIGMAP = """apiVersion: v1
 kind: ConfigMap
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: database
     katenary.v3/component: postgres
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
 data:
   POSTGRES_DB: todos
   POSTGRES_PASSWORD: "secret"
@@ -260,11 +260,11 @@ POSTGRES_SERVICE = """apiVersion: v1
 kind: Service
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: database
     katenary.v3/component: postgres
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
 spec:
   type: ClusterIP
   ports:
@@ -273,7 +273,7 @@ spec:
     protocol: TCP
     targetPort: 5432
   selector:
-    {{- include "getting-started-todo-app-fastapi-gemini.selectorLabels" . | nindent 4 }}
+    {{- include "getting-started-todo-gemini-agent-workflow.selectorLabels" . | nindent 4 }}
     katenary.v3/component: postgres
 """
 
@@ -282,11 +282,11 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   labels:
-    {{- include "getting-started-todo-app-fastapi-gemini.labels" . | nindent 4 }}
-    app.kubernetes.io/name: getting-started-todo-app-fastapi-gemini
+    {{- include "getting-started-todo-gemini-agent-workflow.labels" . | nindent 4 }}
+    app.kubernetes.io/name: getting-started-todo-gemini-agent-workflow
     app.kubernetes.io/component: database
     katenary.v3/component: postgres
-  name: '{{ include "getting-started-todo-app-fastapi-gemini.fullname" . }}-postgres-todo-postgres-data'
+  name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres-todo-postgres-data'
 spec:
   accessModes:
   {{- .Values.postgres.persistence.todo_postgres_data.accessMode | toYaml | nindent 2 }}
@@ -300,22 +300,22 @@ spec:
 """
 
 CONFIGS = {
-    "getting-started-todo-app-fastapi-gemini.local_kind": {
-        "backend_image": "todo-gemini-agent",
+    "getting-started-todo-gemini-agent-workflow.local_kind": {
+        "backend_image": "todo-gemini-agent-workflow",
         "backend_tag": "prod",
         "backend_pull_policy": "IfNotPresent",
         "storage_class": "standard",
         "storage_size": "1Gi",
     },
-    "getting-started-todo-app-fastapi-gemini.github_kind": {
-        "backend_image": "ghcr.io/cstpeace0191/todo-gemini-agent",
+    "getting-started-todo-gemini-agent-workflow.github_kind": {
+        "backend_image": "ghcr.io/cstpeace0191/todo-gemini-agent-workflow",
         "backend_tag": "prod",
         "backend_pull_policy": "Always",
         "storage_class": "standard",
         "storage_size": "1Gi",
     },
-    "getting-started-todo-app-fastapi-gemini.gcp_gke": {
-        "backend_image": "asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent",
+    "getting-started-todo-gemini-agent-workflow.gcp_gke": {
+        "backend_image": "asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow",
         "backend_tag": "prod",
         "backend_pull_policy": "Always",
         "storage_class": "standard-rwo",
@@ -369,6 +369,28 @@ postgres:
 pullSecrets: []
 """
 
+# Kubernetes Service names must be at most 63 characters. The templates append
+# suffixes such as "-postgres" (9 chars) and "-backend" to the fullname, so the
+# fullname itself is truncated to 63 - 9 = 54 characters.
+FULLNAME_MAX = 54
+
+
+def patch_helpers(chart_dir):
+    """Limit the fullname helper so '<fullname>-postgres' stays within 63 characters."""
+    helpers = chart_dir / "templates" / "_helpers.tpl"
+    if not helpers.is_file():
+        return
+    text = helpers.read_text(encoding="utf-8")
+    start = text.find('.fullname" -}}')
+    end = text.find("{{- end -}}\n\n", start)
+    if start == -1 or end == -1:
+        print(f"[warn] fullname helper not found in {helpers}")
+        return
+    block = text[start:end].replace("trunc 63", f"trunc {FULLNAME_MAX}")
+    text = text[:start] + block + text[end:]
+    helpers.write_text(text, encoding="utf-8")
+
+
 def sync():
     for chart_name, cfg in CONFIGS.items():
         chart_dir = CHARTS_DIR / chart_name
@@ -395,14 +417,16 @@ def sync():
         (postgres_dir / "service.yaml").write_text(POSTGRES_SERVICE, encoding="utf-8")
         (postgres_dir / "todo_postgres_data.volumeclaim.yaml").write_text(POSTGRES_PVC, encoding="utf-8")
         
+        patch_helpers(chart_dir)
+
         values_content = make_values_yaml(cfg)
         (chart_dir / "values.yaml").write_text(values_content, encoding="utf-8")
         print(f"[ok] Synced {chart_name}")
 
     # Also update root my-*.yaml files
-    (ROOT / "my-local_kind-values.yaml").write_text(make_values_yaml(CONFIGS["getting-started-todo-app-fastapi-gemini.local_kind"]), encoding="utf-8")
-    (ROOT / "my-github_kind-values.yaml").write_text(make_values_yaml(CONFIGS["getting-started-todo-app-fastapi-gemini.github_kind"]), encoding="utf-8")
-    (ROOT / "my-gcp_gke-values.yaml").write_text(make_values_yaml(CONFIGS["getting-started-todo-app-fastapi-gemini.gcp_gke"]), encoding="utf-8")
+    (ROOT / "my-local_kind-values.yaml").write_text(make_values_yaml(CONFIGS["getting-started-todo-gemini-agent-workflow.local_kind"]), encoding="utf-8")
+    (ROOT / "my-github_kind-values.yaml").write_text(make_values_yaml(CONFIGS["getting-started-todo-gemini-agent-workflow.github_kind"]), encoding="utf-8")
+    (ROOT / "my-gcp_gke-values.yaml").write_text(make_values_yaml(CONFIGS["getting-started-todo-gemini-agent-workflow.gcp_gke"]), encoding="utf-8")
     print("[ok] Synced root my-*.yaml files")
 
 if __name__ == "__main__":
