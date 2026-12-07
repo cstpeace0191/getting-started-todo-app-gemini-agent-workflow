@@ -4,7 +4,7 @@ backend:
   servicePort: 80
   repository:
     image: asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow
-    tag: prod
+    tag: main
   replicas: 2
   nodeSelector: {}
   resources:
