@@ -779,7 +779,7 @@ kubectl port-forward svc/todo-app-getting-started-todo-app-backend 8080:80
 
 ### 8. 원격 GCP Artifact Registry 이미지 사용 시 Chart 생성 및 배포
 
-Google Cloud Platform(GCP)의 Artifact Registry에 저장된 원격 이미지(`asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod`)를 다운로드하여 Helm Chart로 배포하는 절차입니다. (GCP 인증은 아래 3)항 참조)
+Google Cloud Platform(GCP)의 Artifact Registry에 저장된 원격 이미지(`asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod`)를 다운로드하여 Helm Chart로 배포하는 절차입니다. (GCP 인증은 아래 3)항 참조)
 
 #### 1) Compose 파일 설정 (`compose-prod-GCPRegistry.yml`)
 `backend` 서비스에서 `build:` 섹션을 생략하고, GCP Artifact Registry의 전체 이미지 경로를 지정합니다:
@@ -802,7 +802,7 @@ services:
 
   backend:
     # GCP Artifact Registry 원격 이미지 지정
-    image: asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod
+    image: asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod
     ports:
       - 3000:3000
     expose:
@@ -823,7 +823,7 @@ services:
 
 * **이미지 URI 구조 분석**:
   * `asia-northeast3-docker.pkg.dev`: 서울 리전 Docker 호스트 엔드포인트
-  * `ssu-agent-vertex-509708`: GCP 프로젝트 ID
+  * `ssu-agent-vertex-12345`: GCP 프로젝트 ID
   * `suntaechung-repo`: Artifact Registry 표준 Docker 저장소명
   * `todo-gemini-agent-workflow`: 이미지 패키지명
   * `prod`: 이미지 태그
@@ -845,7 +845,7 @@ python scripts/generate-chart.py gcp_gke
     servicePort: 80             # 표준 HTTP 포트 (포트 번호 없이 접속 가능)
     repository:
       # GCP 저장소 경로가 자동으로 매핑됨
-      image: asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow
+      image: asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow
       # 태그 분리
       tag: prod
     replicas: 2
@@ -906,7 +906,7 @@ GCP Artifact Registry의 IAM 권한에서 **`allUsers`** 에게 **`Artifact Regi
   ```powershell
   gcloud artifacts repositories add-iam-policy-binding suntaechung-repo `
       --location=asia-northeast3 `
-      --project=ssu-agent-vertex-509708 `
+      --project=ssu-agent-vertex-12345 `
       --member="allUsers" `
       --role="roles/artifactregistry.reader"
   ```

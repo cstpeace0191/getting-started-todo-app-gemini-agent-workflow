@@ -8,7 +8,7 @@ metadata:
     katenary.v3/component: postgres
   name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
 spec:
-  replicas: {{ .Values.postgres.replicas | default 1 }}
+  replicas: {{ .Values.postgres.replicas }}
   strategy:
     type: Recreate
   selector:
@@ -70,8 +70,8 @@ spec:
           initialDelaySeconds: 30
           periodSeconds: 10
           timeoutSeconds: 3
-        volumeMounts:
         {{- if .Values.postgres.persistence.todo_postgres_data.enabled }}
+        volumeMounts:
         - mountPath: /var/lib/postgresql/data
           name: todo-postgres-data
         {{- end }}
@@ -86,8 +86,8 @@ spec:
       {{- if ne (default "" .Values.postgres.serviceAccount) "" }}
       serviceAccountName: {{ .Values.postgres.serviceAccount | quote }}
       {{- end }}
-      volumes:
       {{- if .Values.postgres.persistence.todo_postgres_data.enabled }}
+      volumes:
       - name: todo-postgres-data
         persistentVolumeClaim:
           claimName: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres-todo-postgres-data'

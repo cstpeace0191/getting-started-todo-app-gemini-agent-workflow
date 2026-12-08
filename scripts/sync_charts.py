@@ -1,4 +1,5 @@
 """Synchronize all 3 Helm charts with kind-deployment-Local.yaml, kind-deployment-GitHub.yaml, and GKE-deployment-GCP.yaml."""
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,7 +15,7 @@ metadata:
     katenary.v3/component: backend
   name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-backend'
 spec:
-  replicas: {{ .Values.backend.replicas | default 2 }}
+  replicas: {{ .Values.backend.replicas }}
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -70,6 +71,13 @@ spec:
               name: todo-ai-secret
               key: ANTHROPIC_API_KEY
               optional: true
+        # (선택) 모델 지정. Gemini 키와 Claude 키가 함께 있으면 이 값이 없을 때 Gemini 를 쓴다
+        - name: AI_MODEL
+          valueFrom:
+            secretKeyRef:
+              name: todo-ai-secret
+              key: AI_MODEL
+              optional: true
         resources:
           {{- if .Values.backend.resources }}
           {{- .Values.backend.resources | toYaml | nindent 10 }}
@@ -87,9 +95,10 @@ spec:
             port: 3000
           initialDelaySeconds: 5
           periodSeconds: 5
+        # liveness 는 DB 를 조회하지 않는 경로를 쓴다 (DB 장애 때 backend 가 반복 재시작되지 않도록)
         livenessProbe:
           httpGet:
-            path: /api/items
+            path: /api/greeting
             port: 3000
           initialDelaySeconds: 15
           periodSeconds: 10
@@ -155,7 +164,7 @@ metadata:
     katenary.v3/component: postgres
   name: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres'
 spec:
-  replicas: {{ .Values.postgres.replicas | default 1 }}
+  replicas: {{ .Values.postgres.replicas }}
   strategy:
     type: Recreate
   selector:
@@ -217,8 +226,8 @@ spec:
           initialDelaySeconds: 30
           periodSeconds: 10
           timeoutSeconds: 3
-        volumeMounts:
         {{- if .Values.postgres.persistence.todo_postgres_data.enabled }}
+        volumeMounts:
         - mountPath: /var/lib/postgresql/data
           name: todo-postgres-data
         {{- end }}
@@ -233,8 +242,8 @@ spec:
       {{- if ne (default "" .Values.postgres.serviceAccount) "" }}
       serviceAccountName: {{ .Values.postgres.serviceAccount | quote }}
       {{- end }}
-      volumes:
       {{- if .Values.postgres.persistence.todo_postgres_data.enabled }}
+      volumes:
       - name: todo-postgres-data
         persistentVolumeClaim:
           claimName: '{{ include "getting-started-todo-gemini-agent-workflow.fullname" . }}-postgres-todo-postgres-data'
@@ -315,7 +324,7 @@ CONFIGS = {
         "storage_size": "1Gi",
     },
     "getting-started-todo-gemini-agent-workflow.gcp_gke": {
-        "backend_image": "asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow",
+        "backend_image": "asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow",
         "backend_tag": "prod",
         "backend_pull_policy": "Always",
         "storage_class": "standard-rwo",
@@ -369,25 +378,30 @@ postgres:
 pullSecrets: []
 """
 
-# Kubernetes Service names must be at most 63 characters. The templates append
-# suffixes such as "-postgres" (9 chars) and "-backend" to the fullname, so the
-# fullname itself is truncated to 63 - 9 = 54 characters.
-FULLNAME_MAX = 54
+# 리소스 이름에는 Helm 릴리스 이름을 붙이지 않는다 (<chart>-backend, <chart>-postgres).
+# Service 이름은 63자 제한이 있어 "-postgres"(9자)를 뺀 54자로 자른다.
+FULLNAME_BODY = '''{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 54 | trimSuffix "-" -}}
+{{- else -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 54 | trimSuffix "-" -}}
+{{- end -}}
+'''
 
 
 def patch_helpers(chart_dir):
-    """Limit the fullname helper so '<fullname>-postgres' stays within 63 characters."""
+    """Replace the fullname helper body so resource names omit the release name."""
     helpers = chart_dir / "templates" / "_helpers.tpl"
     if not helpers.is_file():
         return
     text = helpers.read_text(encoding="utf-8")
-    start = text.find('.fullname" -}}')
-    end = text.find("{{- end -}}\n\n", start)
-    if start == -1 or end == -1:
+    text, count = re.subn(
+        r'(\.fullname" -\}\}\n).*?(\{\{- end -\}\}\n\n)',
+        lambda m: m[1] + FULLNAME_BODY + m[2],
+        text, count=1, flags=re.S,
+    )
+    if not count:
         print(f"[warn] fullname helper not found in {helpers}")
         return
-    block = text[start:end].replace("trunc 63", f"trunc {FULLNAME_MAX}")
-    text = text[:start] + block + text[end:]
     helpers.write_text(text, encoding="utf-8")
 
 

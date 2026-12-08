@@ -134,7 +134,8 @@ def build_agent(
         instruction=instruction.replace("{", "{{").replace("}", "}}"),
         tools=tools or [],
         output_schema=schema,
-        generate_content_config=types.GenerateContentConfig(temperature=0.0),
+        # 최신 Claude 모델은 temperature 를 지원하지 않으므로 Gemini 일 때만 지정한다
+        generate_content_config=None if _is_claude(model) else types.GenerateContentConfig(temperature=0.0),
     )
 
 

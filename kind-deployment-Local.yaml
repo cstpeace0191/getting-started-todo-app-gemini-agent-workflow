@@ -176,6 +176,13 @@ spec:
                   name: todo-ai-secret
                   key: ANTHROPIC_API_KEY
                   optional: true
+            # (선택) 모델 지정. Gemini 키와 Claude 키가 함께 있으면 이 값이 없을 때 Gemini 를 쓴다
+            - name: AI_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: todo-ai-secret
+                  key: AI_MODEL
+                  optional: true
           resources:
             requests:
               cpu: "100m"
@@ -189,9 +196,10 @@ spec:
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 5
+          # liveness 는 DB 를 조회하지 않는 경로를 쓴다 (DB 장애 때 backend 가 반복 재시작되지 않도록)
           livenessProbe:
             httpGet:
-              path: /api/items
+              path: /api/greeting
               port: 3000
             initialDelaySeconds: 15
             periodSeconds: 10

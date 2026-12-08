@@ -454,7 +454,7 @@ docker compose -f compose-prod-build.yml up --build
 |-----------------|------------------|---------------|
 | 로컬 | `todo-gemini-agent-workflow:prod` | `compose-prod-build.yml`, `kind-deployment-Local.yaml` |
 | GitHub (ghcr.io) | `ghcr.io/<Your registry>/todo-gemini-agent-workflow:prod` (예: `ghcr.io/cstpeace0191/todo-gemini-agent-workflow:prod`) | `compose-prod-GitHub.yml`, `GKE-deployment-GitHub.yaml` |
-| GCP Artifact Registry | `asia-northeast3-docker.pkg.dev/<Your GCP Project ID>/<Your name-repo>/todo-gemini-agent-workflow:prod` (예: `asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod`) | `compose-prod-GCPRegistry.yml`, `GKE-deployment-GCP.yaml` |
+| GCP Artifact Registry | `asia-northeast3-docker.pkg.dev/<Your GCP Project ID>/<Your name-repo>/todo-gemini-agent-workflow:prod` (예: `asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod`) | `compose-prod-GCPRegistry.yml`, `GKE-deployment-GCP.yaml` |
 
 ### ⚠️ 사전 준비: GitHub Repository 와 이미지 레지스트리를 Public 으로 공개하기
 
@@ -569,7 +569,7 @@ docker compose -f compose-prod-GitHub.yml up -d
 
 | 표기 | 의미 | 예시 |
 |------|------|------|
-| `<Your GCP Project ID>` | GCP 프로젝트 **ID** (이름이 아님) | `ssu-agent-vertex-509708` |
+| `<Your GCP Project ID>` | GCP 프로젝트 **ID** (이름이 아님) | `ssu-agent-vertex-12345` |
 | `<Your name-repo>` | Artifact Registry 저장소 이름 | `suntaechung-repo` |
 | 리전 | 서울 | `asia-northeast3` |
 
@@ -578,7 +578,7 @@ docker compose -f compose-prod-GitHub.yml up -d
 ```
 asia-northeast3-docker.pkg.dev/<Your GCP Project ID>/<Your name-repo>/todo-gemini-agent-workflow:prod
 # 예시
-asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod
+asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod
 ```
 
 **1) Windows 에 gcloud CLI 설치**
@@ -604,7 +604,7 @@ gcloud --version
 gcloud auth login
 gcloud config set project <Your GCP Project ID>
 # 예시
-gcloud config set project ssu-agent-vertex-509708
+gcloud config set project ssu-agent-vertex-12345
 ```
 
 `gcloud auth login` 을 실행하면 브라우저가 열리므로 GCP 계정으로 로그인합니다.
@@ -649,7 +649,7 @@ gcloud auth configure-docker asia-northeast3-docker.pkg.dev
 ```
 docker tag todo-gemini-agent-workflow:prod asia-northeast3-docker.pkg.dev/<Your GCP Project ID>/<Your name-repo>/todo-gemini-agent-workflow:prod
 # 예시
-docker tag todo-gemini-agent-workflow:prod asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod
+docker tag todo-gemini-agent-workflow:prod asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod
 ```
 
 **6) GCP Artifact Registry 에 push**
@@ -657,7 +657,7 @@ docker tag todo-gemini-agent-workflow:prod asia-northeast3-docker.pkg.dev/ssu-ag
 ```
 docker push asia-northeast3-docker.pkg.dev/<Your GCP Project ID>/<Your name-repo>/todo-gemini-agent-workflow:prod
 # 예시
-docker push asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod
+docker push asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod
 ```
 
 push 확인:
@@ -677,7 +677,7 @@ gcloud 인증이 없는 환경(kind 클러스터, 다른 PC, 다른 프로젝트
 
 **방법 A — GCP Console(웹)에서 공개하기**
 
-1. [GCP Console](https://console.cloud.google.com/) 에 로그인하고, 상단 프로젝트 선택 메뉴에서 프로젝트(예: `ssu-agent-vertex-509708`)를 선택합니다.
+1. [GCP Console](https://console.cloud.google.com/) 에 로그인하고, 상단 프로젝트 선택 메뉴에서 프로젝트(예: `ssu-agent-vertex-12345`)를 선택합니다.
 2. 왼쪽 메뉴(☰) 또는 상단 검색창에서 **Artifact Registry** → **저장소(Repositories)** 로 이동합니다.
 3. 저장소 목록에서 공개할 저장소(예: `suntaechung-repo`, 위치 `asia-northeast3`) **왼쪽의 체크박스를 선택**합니다. (이름을 클릭해 들어가는 것이 아닙니다.)
 4. 오른쪽 **정보 패널(Info panel)** 의 **권한(Permissions)** 탭을 엽니다. 패널이 안 보이면 상단의 **정보 패널 표시(Show info panel)** 를 클릭합니다.
@@ -692,13 +692,13 @@ gcloud 인증이 없는 환경(kind 클러스터, 다른 PC, 다른 프로젝트
 ```
 gcloud artifacts repositories add-iam-policy-binding <Your name-repo> --project=<Your GCP Project ID> --location=asia-northeast3 --member=allUsers --role=roles/artifactregistry.reader
 # 예시
-gcloud artifacts repositories add-iam-policy-binding suntaechung-repo --project=ssu-agent-vertex-509708 --location=asia-northeast3 --member=allUsers --role=roles/artifactregistry.reader
+gcloud artifacts repositories add-iam-policy-binding suntaechung-repo --project=ssu-agent-vertex-12345 --location=asia-northeast3 --member=allUsers --role=roles/artifactregistry.reader
 ```
 
 | 옵션 | 의미 |
 |------|------|
 | `suntaechung-repo` | 공개할 Artifact Registry 저장소 이름 (`<Your name-repo>`) |
-| `--project=ssu-agent-vertex-509708` | 저장소가 있는 GCP 프로젝트 ID (`<Your GCP Project ID>`) |
+| `--project=ssu-agent-vertex-12345` | 저장소가 있는 GCP 프로젝트 ID (`<Your GCP Project ID>`) |
 | `--location=asia-northeast3` | 저장소 리전 (서울) |
 | `--member=allUsers` | 권한을 받을 대상: 로그인하지 않은 사용자를 포함한 **인터넷의 모든 사용자** |
 | `--role=roles/artifactregistry.reader` | 부여할 역할: 이미지 목록 조회 및 **pull(다운로드) 전용** |
@@ -709,10 +709,10 @@ gcloud artifacts repositories add-iam-policy-binding suntaechung-repo --project=
 
 ```
 # 저장소의 IAM 정책 확인 (allUsers 가 있어야 함)
-gcloud artifacts repositories get-iam-policy suntaechung-repo --project=ssu-agent-vertex-509708 --location=asia-northeast3
+gcloud artifacts repositories get-iam-policy suntaechung-repo --project=ssu-agent-vertex-12345 --location=asia-northeast3
 
 # 인증 없이 pull 되는지 확인 (gcloud 로그인이 안 된 다른 PC 나 kind 노드에서 실행)
-docker pull asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow:prod
+docker pull asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow:prod
 ```
 
 > ⚠️ **주의 사항**
@@ -722,7 +722,7 @@ docker pull asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-r
 > **공개 해제(다시 비공개로 전환)** — Console 의 권한 탭에서 `allUsers` 를 삭제하거나, 다음 명령을 실행합니다:
 >
 > ```
-> gcloud artifacts repositories remove-iam-policy-binding suntaechung-repo --project=ssu-agent-vertex-509708 --location=asia-northeast3 --member=allUsers --role=roles/artifactregistry.reader
+> gcloud artifacts repositories remove-iam-policy-binding suntaechung-repo --project=ssu-agent-vertex-12345 --location=asia-northeast3 --member=allUsers --role=roles/artifactregistry.reader
 > ```
 
 **7) 받아서 실행**
@@ -737,7 +737,7 @@ GKE 에서는 `GKE-deployment-GCP.yaml` 의 `image:` 가 위 이미지를 가리
 위 [6-1) Artifact Registry 저장소를 Public 으로 공개하기](#6-1-artifact-registry-저장소를-public-으로-공개하기) 를 먼저 진행하세요.
 
 > **YAML 수정 안내**: 본인 환경에서는 `compose-prod-GitHub.yml`, `GKE-deployment-GitHub.yaml` 의 `cstpeace0191`,
-> `compose-prod-GCPRegistry.yml`, `GKE-deployment-GCP.yaml` 의 `ssu-agent-vertex-509708` / `suntaechung-repo` 를
+> `compose-prod-GCPRegistry.yml`, `GKE-deployment-GCP.yaml` 의 `ssu-agent-vertex-12345` / `suntaechung-repo` 를
 > 본인의 `<Your registry>`, `<Your GCP Project ID>`, `<Your name-repo>` 값으로 바꿔 사용하세요.
 
 ### 테스트
@@ -912,7 +912,7 @@ kind delete cluster --name todo-cluster           # 클러스터 전체 삭제
 사전 준비: GCP 프로젝트(결제 계정 연결), gcloud CLI([설치 방법](#gcp-artifact-registry-에-이미지-push-하기) 1)~2) 참고), 레지스트리에 push 된 이미지
 (GHCR 은 **Public** 이어야 합니다. GCP Artifact Registry 는 같은 프로젝트의 GKE 노드가 기본 권한으로 읽을 수 있습니다).
 
-아래 예시는 `<Your GCP Project ID>` = `ssu-agent-vertex-509708`, 클러스터 이름 `suntaechung-k8s-cluster`, 영역 `asia-northeast3-a` 입니다.
+아래 예시는 `<Your GCP Project ID>` = `ssu-agent-vertex-12345`, 클러스터 이름 `suntaechung-k8s-cluster`, 영역 `asia-northeast3-a` 입니다.
 
 **1) gcloud 로그인 및 프로젝트 지정**
 
@@ -920,7 +920,7 @@ kind delete cluster --name todo-cluster           # 클러스터 전체 삭제
 gcloud auth login
 gcloud config set project <Your GCP Project ID>
 #예시
-gcloud config set project ssu-agent-vertex-509708
+gcloud config set project ssu-agent-vertex-12345
 
 gcloud config set compute/zone asia-northeast3-a
 ```
@@ -963,7 +963,7 @@ gcloud container clusters create suntaechung-k8s-cluster --zone asia-northeast3-
 ```
 ## gcloud container clusters get-credentials suntaechung-k8s-cluster --zone asia-northeast3-a --project <Your GCP Project ID>
 ##  예시
-gcloud container clusters get-credentials suntaechung-k8s-cluster --zone asia-northeast3-a --project ssu-agent-vertex-509708
+gcloud container clusters get-credentials suntaechung-k8s-cluster --zone asia-northeast3-a --project ssu-agent-vertex-12345
 ```
 
 컨텍스트 이름은 `gke_<프로젝트 ID>_<영역>_<클러스터 이름>` 형식입니다.
@@ -973,7 +973,7 @@ kubectl config get-contexts                                  # 컨텍스트 목�
 kubectl config current-context                               # 현재 컨텍스트
 kubectl config use-context gke_<프로젝트 ID>_<영역>_<클러스터 이름>   # kind 와 GKE 전환
 ## 예시
-kubectl config use-context gke_ssu-agent-vertex-509708_asia-northeast3-a_suntaechung-k8s-cluster   
+kubectl config use-context gke_ssu-agent-vertex-12345_asia-northeast3-a_suntaechung-k8s-cluster   
 
 kubectl get nodes                                            # 노드 2개 Ready 확인
 ```

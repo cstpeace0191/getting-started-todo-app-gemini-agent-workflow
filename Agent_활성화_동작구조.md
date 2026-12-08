@@ -202,6 +202,7 @@ flowchart LR
 ```
 
 AI 가 꺼져 있으면 분류는 건너뛰고(할 일은 분류 없이 저장), 재분류·브리핑 API 는 `503` 을 돌려줍니다.
+Kubernetes 에서 AI 를 켜는 절차는 [8장](#8-kuberneteskind-에서-ai-모델-활성화하기)을 참고하세요.
 
 ### 2-4. 프로젝트 전체 Workflow 통합도
 
@@ -712,3 +713,78 @@ flowchart TB
 | 이름 길이 검사 차이 | `ItemUpdate.name` 은 255자 제한이 있지만 **`ItemCreate.name` 에는 최대 길이 제한이 없습니다.** 255자를 넘는 이름으로 추가하면 SQLite 는 그대로 저장하고(길이를 강제하지 않음), PostgreSQL 은 `VARCHAR(255)` 위반으로 오류가 나 `500` 이 됩니다. 일관성을 원하면 `ItemCreate.name` 에도 `max_length=255` 를 두는 것이 좋습니다. |
 | 기본 키 차이 | PostgreSQL 은 `id` 가 `PRIMARY KEY` 지만 SQLite 테이블에는 기본 키가 없습니다. id 는 라우트가 `uuid4()` 로 만들어 중복될 일이 사실상 없지만, DB 차원의 보장은 PostgreSQL 에만 있습니다. |
 | 응답 시점 검증 | DB 에 허용되지 않은 `category` 값이 (직접 SQL 등으로) 들어가 있으면, 조회 시 `response_model=Item` 검증에 걸려 `500` 이 됩니다. 앱을 거쳐 저장된 데이터에서는 일어나지 않습니다. |
+
+---
+
+## 8. Kubernetes(kind) 에서 AI 모델 활성화하기
+
+백엔드 Deployment 는 `todo-ai-secret` 이라는 Secret 에서 `GOOGLE_API_KEY`, `ANTHROPIC_API_KEY`, `AI_MODEL` 을 읽습니다. 모두 `optional: true` 이므로 **Secret 이 없어도 Pod 는 정상으로 뜨고, AI 기능만 꺼진 일반 Todo 앱**으로 동작합니다. Pod 가 `Running` 이고 화면이 열린다고 AI 가 연결된 것은 아닙니다.
+
+```mermaid
+flowchart LR
+    S["Secret<br/>todo-ai-secret"] -->|"secretKeyRef (optional)"| E["backend 환경 변수"]
+    E -->|"Pod 시작 시 읽음"| C{"is_enabled()"}
+    C -->|"모델에 맞는 키 있음"| On["enabled: true"]
+    C -->|"키 없음"| Off["enabled: false"]
+```
+
+### 8-1. 현재 상태 확인
+
+포트포워딩을 켠 상태에서 **다른 터미널**로 확인합니다. (Windows PowerShell 에서는 `curl` 대신 `curl.exe` 를 씁니다.)
+
+```bash
+kubectl port-forward svc/todo-backend-cip 8080:80
+```
+
+```bash
+curl http://localhost:8080/api/ai/status
+kubectl get secret todo-ai-secret
+```
+
+| 결과 | 의미 |
+| :--- | :--- |
+| `{"enabled":false}`, Secret `NotFound` | 키가 설정되지 않아 AI 가 꺼져 있음 → 8-2 진행 |
+| `{"enabled":false}`, Secret 있음 | Pod 를 재시작하지 않았거나, `AI_MODEL` 과 키 종류가 맞지 않음 |
+| `{"enabled":true}` | 키가 설정됨 → 8-4 로 실제 호출 확인 |
+
+### 8-2. Secret 생성
+
+`<...>` 부분을 본인의 API 키로 바꿉니다. 둘 중 하나를 선택합니다.
+
+**Gemini 사용 (기본)**
+
+```bash
+kubectl create secret generic todo-ai-secret --from-literal=GOOGLE_API_KEY="<Gemini API 키>"
+```
+
+**Claude 사용**
+
+```bash
+kubectl create secret generic todo-ai-secret --from-literal=ANTHROPIC_API_KEY="<Anthropic API 키>" --from-literal=AI_MODEL=claude-opus-5-5
+```
+
+- Secret 이 이미 있으면 `kubectl delete secret todo-ai-secret` 후 다시 만듭니다.
+- `AI_MODEL` 을 지정할 때는 모델 이름의 철자를 확인하세요. 모델 계열(`gemini-*` / `claude-*`)에 맞는 키가 있어야 켜집니다.
+- API 키는 Git 에 커밋하는 YAML · 문서나 채팅창에 붙여넣지 않습니다.
+
+### 8-3. 백엔드 재시작
+
+환경 변수는 Pod 가 시작할 때만 읽으므로, Secret 을 만들거나 바꾼 뒤에는 재시작해야 합니다.
+
+```bash
+kubectl rollout restart deploy/todo-backend
+kubectl rollout status deploy/todo-backend
+```
+
+재시작하면 기존 포트포워딩이 끊길 수 있으니 `Ctrl+C` 후 다시 실행합니다.
+
+### 8-4. 동작 확인
+
+1. `curl http://localhost:8080/api/ai/status` 결과가 `{"enabled":true}` 인지 확인합니다.
+2. 브라우저(`http://localhost:8080`)에서 "내일 오전 9시까지 보고서" 같은 할 일을 추가해 **분류 태그와 일정이 붙는지** 확인합니다.
+
+`enabled: true` 는 **키가 설정되었다는 뜻일 뿐, 키가 유효하거나 모델 호출이 성공한다는 뜻은 아닙니다.** 호출에 실패해도 할 일은 분류 없이 저장되므로([5장](#5-오류-처리와-응답-코드-정리)), 분류가 붙지 않으면 로그를 확인합니다.
+
+```bash
+kubectl logs -l app=todo-backend -c backend --tail=50 --prefix
+```

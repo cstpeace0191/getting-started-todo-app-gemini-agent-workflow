@@ -1,10 +1,10 @@
-# Values for asia-northeast3-docker.pkg.dev/ssu-agent-vertex-509708/suntaechung-repo/todo-gemini-agent-workflow
+# Values for asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow
 backend:
   serviceType: LoadBalancer
   servicePort: 80
   repository:
     image: asia-northeast3-docker.pkg.dev/ssu-agent-vertex-12345/suntaechung-repo/todo-gemini-agent-workflow
-    tag: main
+    tag: prod
   replicas: 2
   nodeSelector: {}
   resources:
